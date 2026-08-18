@@ -1,0 +1,24 @@
+# Render 部署配置
+# 用法：在 Render 控制台 New > Web Service，连接本 GitHub 仓库后，
+# 选择「Use render.yaml」即按以下配置自动创建服务（也可在控制台手动填相同项）。
+services:
+  - type: web
+    name: login-auth-demo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # 生产环境强制要求 JWT_SECRET；Render 生成一次并持久保存（重启/重部署不变）
+      - key: JWT_SECRET
+        generateValue: true
+      # 留空则使用默认口令 Admin@2026!；建议在此设为强口令（与本地 .env 一致）
+      - key: ADMIN_SEED_PASSWORD
+        sync: false
+      # 留空则用户名审核降级为「规则层 + 待复审」；填入 DeepSeek/OpenAI 兼容 Key 启用 LLM 语义审核
+      - key: LLM_API_KEY
+        sync: false

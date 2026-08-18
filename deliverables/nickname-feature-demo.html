@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>用户登录/授权 Demo · 昵称功能预览</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --primary: #4f6ef7;
+    --primary-hover: #3d5bd9;
+    --danger: #e74c3c;
+    --success: #27ae60;
+    --text: #1a1a2e;
+    --text-muted: #6b7280;
+    --border: #e2e8f0;
+    --radius: 8px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+  }
+  #nav {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 24px; background: var(--card);
+    border-bottom: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .nav-brand { font-weight: 700; font-size: 18px; }
+  .nav-user { display: flex; align-items: center; gap: 12px; }
+  /* 双行用户徽章：昵称粗体在上，用户名浅色小字在下 */
+  .user-badge {
+    background: var(--primary); color:#fff; padding:6px 12px; border-radius:20px;
+    display:flex; flex-direction:column; align-items:flex-end; line-height:1.3;
+  }
+  .user-badge.role-admin { background: var(--danger); }
+  .badge-line1 { font-weight:600; font-size:14px; }
+  .badge-line2 { font-size:12px; color: rgba(255,255,255,0.75); }
+  .field-err { color: var(--danger); font-size:12px; min-height:14px; margin: -8px 0 4px; }
+
+  main { max-width: 800px; margin: 0 auto; padding: 24px; }
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 32px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  }
+  .auth-card { max-width: 420px; margin: 40px auto; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid var(--border); }
+  .tab {
+    padding: 10px 20px; border: none; background: none; cursor: pointer;
+    font-size: 15px; color: var(--text-muted); border-bottom: 2px solid transparent; margin-bottom: -2px;
+  }
+  .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  .form { display: flex; flex-direction: column; gap: 16px; }
+  .form h2 { margin-bottom: 8px; }
+  .form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+  .form input {
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; transition: border-color 0.2s;
+  }
+  .form input:focus { outline: none; border-color: var(--primary); }
+  .btn {
+    padding: 10px 20px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--card); cursor: pointer; font-size: 14px; transition: all 0.2s;
+  }
+  .btn:hover:not(:disabled) { background: #f0f2f5; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-sm { padding: 6px 14px; font-size: 13px; }
+
+  .resource-nav { display: flex; gap: 12px; margin-bottom: 24px; }
+  .btn-resource { flex: 1; padding: 16px; font-size: 15px; font-weight: 600; text-align: left; }
+  .btn-resource:disabled { cursor: not-allowed; }
+  .btn-resource:disabled::after { content: " 🔒"; }
+  .resource-content { background: var(--card); border-radius: var(--radius); padding: 24px; min-height: 200px; }
+  .placeholder { color: var(--text-muted); text-align: center; padding: 40px; }
+
+  .announcement { border-left: 3px solid var(--primary); padding: 12px 16px; margin-bottom: 16px; background: #f8faff; border-radius: 0 6px 6px 0; }
+  .announcement h3 { font-size: 16px; margin-bottom: 6px; }
+  .announcement .meta { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; }
+  .announcement .body { font-size: 14px; line-height: 1.6; }
+
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+  .metric-box { text-align: center; padding: 16px; background: #f8faff; border-radius: 6px; }
+  .metric-box .num { font-size: 28px; font-weight: 700; color: var(--primary); }
+  .metric-box .label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+  .msg { margin-top: 16px; font-size: 14px; min-height: 20px; }
+  .msg.error { color: var(--danger); }
+  .msg.success { color: var(--success); }
+  .hidden { display: none !important; }
+  .forbidden-note { text-align: center; padding: 40px; color: var(--danger); }
+  .forbidden-note .icon { font-size: 48px; margin-bottom: 12px; }
+  .demo-note { max-width: 800px; margin: 12px auto 0; padding: 0 24px; font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+  <div id="nav">
+    <div class="nav-brand">登录 / 授权 Demo</div>
+    <div class="nav-user hidden" id="nav-user">
+      <div id="user-badge" class="user-badge">
+        <span class="badge-line1" id="badge-nickname"></span>
+        <span class="badge-line2" id="badge-username"></span>
+      </div>
+      <button class="btn btn-sm" id="btn-logout">退出</button>
+    </div>
+  </div>
+
+  <div class="demo-note">
+    纯前端预览（无后端，LLM 密钥仅存于服务端，本页不含任何密钥）。可体验：可选「昵称」字段、用户名合规校验、昵称敏感词检测、登录后右上角双行用户徽章。预览内置种子账号：<b>admin / Admin@2026!</b>（管理员，可访问资源 B）、<b>demo_user / Demo@2026!</b>（普通用户），登录会校验密码。
+  </div>
+
+  <!-- 认证页 -->
+  <main id="page-auth">
+    <div class="card auth-card">
+      <div class="tabs">
+        <button class="tab active" data-tab="login">登录</button>
+        <button class="tab" data-tab="register">注册</button>
+      </div>
+      <div id="auth-msg" class="msg"></div>
+
+      <!-- 登录 -->
+      <form id="form-login" class="form hidden">
+        <h2>登录</h2>
+        <label>用户名<input type="text" id="login-username" autocomplete="off" placeholder="如 alice_01"></label>
+        <label>密码<input type="password" id="login-password" placeholder="≥6 位"></label>
+        <button type="submit" class="btn btn-primary">登录</button>
+        <p class="placeholder" style="font-size:12px">预览提示：直接输入任意已注册用户名即可登录（密码不校验）。</p>
+      </form>
+
+      <!-- 注册 -->
+      <form id="form-register" class="form">
+        <h2>注册</h2>
+        <label>用户名（3-20 位，仅字母/数字/下划线）<input type="text" id="reg-username" minlength="3" maxlength="20" autocomplete="off" placeholder="如 alice_01"></label>
+        <p class="field-err" id="reg-username-err"></p>
+        <label>密码（≥6 位）<input type="password" id="reg-password" placeholder="≥6 位"></label>
+        <label>昵称（可选，最多 20 字）<input type="text" id="reg-nickname" maxlength="20" autocomplete="off" placeholder="昵称可选，如 小明"></label>
+        <p class="field-err" id="reg-nickname-err"></p>
+        <button type="submit" class="btn btn-primary">注册并登录</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- 面板页 -->
+  <main id="page-dashboard" class="hidden">
+    <div class="resource-nav">
+      <button class="btn btn-resource" id="btn-resource-a">资源 A（公开）</button>
+      <button class="btn btn-resource" id="btn-resource-b">资源 B（管理员）</button>
+    </div>
+    <div class="resource-content" id="resource-content">
+      <p class="placeholder">点击上方按钮查看资源。</p>
+    </div>
+  </main>
+
+<script>
+'use strict';
+
+// 所有动态内容转义，防 XSS
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// 前端敏感词（与 server/moderation.js RULE_BLOCKLIST 同源，非密钥，可暴露）
+const NICKNAME_SENSITIVE_WORDS = [
+  '傻逼','煞笔','沙比','妈的','他妈','草泥马','fuck','shit','bitch',
+  '赌博','博彩','代开发票','办证','枪支','毒品','冰毒','洗钱',
+  '色情','约炮','援交','一夜情服务'
+];
+
+// 全/半角归一化 + 剥离分隔符变体
+function normSensitive(s) {
+  return String(s)
+    .replace(/[\u3000]/g, ' ')
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+    .toLowerCase()
+    .replace(/[\s_\-.*·•|/\\]+/g, '');
+}
+
+// 前端即时校验：字符集优先（与后端 validateUsername 一致）
+function validateUsernameLive(v) {
+  const t = (v || '').trim();
+  if (!/^[a-zA-Z0-9_]+$/.test(t)) return '用户名只能包含字母、数字和下划线';
+  if (t.length < 3) return '用户名长度至少为 3 个字符';
+  if (t.length > 20) return '用户名长度不能超过 20 个字符';
+  return null;
+}
+
+function validateNicknameLive(v) {
+  const t = (v || '').trim();
+  if (!t) return null; // 空视为未设置
+  if (t.length > 20) return '昵称长度不能超过 20 个字符';
+  const n = normSensitive(t);
+  for (const w of NICKNAME_SENSITIVE_WORDS) {
+    const nw = normSensitive(w);
+    if (nw && n.includes(nw)) return '昵称包含敏感词，请更换';
+  }
+  return null;
+}
+
+const $ = (id) => document.getElementById(id);
+
+function showAuthMsg(text, type = 'error') {
+  const el = $('auth-msg');
+  el.textContent = text;
+  el.className = `msg ${type}`;
+}
+
+// 标签页切换
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
+    tab.classList.add('active');
+    $('form-login').classList.toggle('hidden', tab.dataset.tab !== 'login');
+    $('form-register').classList.toggle('hidden', tab.dataset.tab !== 'register');
+    showAuthMsg('');
+  });
+});
+
+// 预览种子账号（仅前端 localStorage，非真实后端；密码会校验）
+function seedDemoUsers() {
+  const users = JSON.parse(localStorage.getItem('demo_users') || '{}');
+  if (!users['admin']) users['admin'] = { username: 'admin', nickname: '管理员', role: 'admin', password: 'Admin@2026!' };
+  if (!users['demo_user']) users['demo_user'] = { username: 'demo_user', nickname: '示例用户', role: 'user', password: 'Demo@2026!' };
+  localStorage.setItem('demo_users', JSON.stringify(users));
+}
+seedDemoUsers();
+
+// 登录（预览：校验密码，admin 种子账号可访问资源 B）
+$('form-login').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const username = $('login-username').value.trim();
+  const password = $('login-password').value;
+  if (!username) { showAuthMsg('请输入用户名'); return; }
+  const stored = JSON.parse(localStorage.getItem('demo_users') || '{}')[username.toLowerCase()];
+  if (!stored) { showAuthMsg('用户名不存在，请先注册'); return; }
+  if (stored.password !== password) { showAuthMsg('用户名或密码错误'); return; }
+  enterDashboard({ username: stored.username, nickname: stored.nickname || null, role: stored.role });
+});
+
+// 注册（预览：前端校验与后端一致，成功后自动登录）
+$('form-register').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const usernameRaw = $('reg-username').value;
+  const uErr = validateUsernameLive(usernameRaw);
+  if (uErr) { showAuthMsg(uErr); return; }
+  if (($('reg-password').value || '').length < 6) { showAuthMsg('密码长度至少为 6 位'); return; }
+  const nicknameRaw = $('reg-nickname').value;
+  const nErr = validateNicknameLive(nicknameRaw);
+  if (nErr) { showAuthMsg(nErr); return; }
+
+  const username = usernameRaw.trim();
+  const nickname = nicknameRaw.trim() || null;
+  const users = JSON.parse(localStorage.getItem('demo_users') || '{}');
+  if (users[username.toLowerCase()]) { showAuthMsg('用户名已被注册'); return; }
+  users[username.toLowerCase()] = { username, nickname, role: 'user', password: $('reg-password').value };
+  localStorage.setItem('demo_users', JSON.stringify(users));
+  showAuthMsg('注册成功！已进入面板。', 'success');
+  enterDashboard({ username, nickname, role: 'user' });
+});
+
+// 即时校验绑定
+(function bindLive() {
+  const u = $('reg-username'), n = $('reg-nickname');
+  if (u) {
+    const h = () => { $('reg-username-err').textContent = validateUsernameLive(u.value) || ''; };
+    u.addEventListener('input', h); u.addEventListener('blur', h);
+  }
+  if (n) {
+    const h = () => { $('reg-nickname-err').textContent = validateNicknameLive(n.value) || ''; };
+    n.addEventListener('input', h); n.addEventListener('blur', h);
+  }
+})();
+
+// 进入面板 + 渲染双行徽章
+function enterDashboard(user) {
+  $('nav-user').classList.remove('hidden');
+  const badge = $('user-badge');
+  const line1 = $('badge-nickname');
+  const line2 = $('badge-username');
+  const hasNick = user.nickname && user.nickname.trim();
+  if (hasNick) {
+    line1.textContent = esc(user.nickname);
+    line2.textContent = esc(user.username);
+    line2.style.display = '';
+  } else {
+    line1.textContent = esc(user.username);
+    line2.style.display = 'none';
+  }
+  badge.className = user.role === 'admin' ? 'user-badge role-admin' : 'user-badge';
+
+  const btnB = $('btn-resource-b');
+  btnB.disabled = user.role !== 'admin';
+  btnB.title = user.role === 'admin' ? '管理面板' : '权限不足：需要 admin 角色';
+
+  $('page-auth').classList.add('hidden');
+  $('page-dashboard').classList.remove('hidden');
+  loadResourceA();
+}
+
+$('btn-logout').addEventListener('click', () => {
+  $('nav-user').classList.add('hidden');
+  $('page-dashboard').classList.add('hidden');
+  $('page-auth').classList.remove('hidden');
+});
+
+$('btn-resource-a').addEventListener('click', loadResourceA);
+function loadResourceA() {
+  const el = $('resource-content');
+  el.innerHTML = `
+    <h2>资源 A · 公开公告</h2>
+    <p class="announcement" style="margin-top:16px">
+      <h3>欢迎使用登录/授权 Demo</h3>
+      <div class="meta">管理员 · 2026-08-17</div>
+      <div class="body">本页演示昵称功能：注册时填写昵称后，登录将在右上角以「昵称（粗体）+ 用户名（浅色小字）」双行展示；未填写昵称则仅展示用户名。</div>
+    </p>`;
+}
+
+$('btn-resource-b').addEventListener('click', loadResourceB);
+function loadResourceB() {
+  const el = $('resource-content');
+  if (document.getElementById('btn-resource-b').disabled) {
+    el.innerHTML = `<div class="forbidden-note"><div class="icon">🔒</div><h3>权限不足</h3><p>该资源仅 admin 角色可访问，服务端已拦截此请求。</p></div>`;
+    return;
+  }
+  el.innerHTML = `
+    <h2>资源 B · 管理面板</h2>
+    <div class="metrics">
+      <div class="metric-box"><div class="num">128</div><div class="label">总用户数</div></div>
+      <div class="metric-box"><div class="num">3</div><div class="label">管理员数</div></div>
+      <div class="metric-box"><div class="num">2</div><div class="label">待复审</div></div>
+    </div>`;
+}
+</script>
+</body>
+</html>

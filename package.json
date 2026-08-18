@@ -1,0 +1,20 @@
+{
+  "name": "login-auth-demo",
+  "version": "1.0.0",
+  "description": "用户登录/授权 Demo：注册(含 LLM 用户名违规检测)、登录、基于角色的资源访问控制(A/B)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
